@@ -6,6 +6,9 @@
 </script>
 
 <template>
-    <h1>About</h1>
-    <p>The store still remembers: {{ count }}</p>
+    <section class="stage-section">
+        <div class="label-lg">Shared store /</div>
+        <h1 class="display hollow">About</h1>
+        <p class="mono">The store still remembers: {{ count }}</p>
+    </section>
 </template>

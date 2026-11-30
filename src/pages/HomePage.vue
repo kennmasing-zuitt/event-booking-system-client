@@ -14,7 +14,10 @@
 </script>
 
 <template>
-    <h1>Home</h1>
-    <p>Count: {{ count }} (double: {{ double }})</p>
-    <button type="button" class="btn btn-primary" @click="handleClick">Add One</button>
+    <section class="stage-section">
+        <div class="label-lg">Pinia counter /</div>
+        <h1 class="display hollow">Home</h1>
+        <p class="mono">Count: {{ count }} (double: {{ double }})</p>
+        <button type="button" class="btn btn-primary" @click="handleClick">Add One</button>
+    </section>
 </template>
