@@ -1,11 +1,15 @@
 <script setup>
+    import { Notyf } from "notyf";
     import { storeToRefs } from "pinia";
     import { useCounterStore } from "../stores/counter.js";
+
+    const notyf = new Notyf();
     const counter = useCounterStore();
     const { count, double } = storeToRefs(counter);
 
     function handleClick() {
         counter.increment();
+        notyf.success(`Count is now ${count.value}`);
     }
 </script>
 
