@@ -15,6 +15,7 @@ colors:
   rule: "#3A3431"
   ember: "#78081A"
   success: "#7FD1A0"
+  brass: "#C9A96E"
 typography:
   display-xl:
     fontFamily: Big Shoulders Display
@@ -194,6 +195,10 @@ components:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.success}"
     typography: "{typography.label}"
+  vip-label:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.brass}"
+    typography: "{typography.label}"
   footer:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.ash}"
@@ -226,7 +231,8 @@ The palette is near-black, bone and one red. There are no gradients between hues
 - **White (#FFFFFF):** reserved for the brightest solid on a screen, such as a stat or price total, and text on red.
 - **Ash (#968E86):** labels, metadata, footer. Passes AA on ink (5.7:1).
 - **Rule (#3A3431):** hairline dividers, input borders, sold-out chips.
-- **Success (#7FD1A0):** booking-confirmed status only. This is the single exception to the three-color rule, kept small.
+- **Success (#7FD1A0):** booking-confirmed status only. This is one of two exceptions to the three-color rule, kept small.
+- **Brass (#C9A96E):** VIP only, like a backstage laminate. Used for VIP marks: the VIP pass (strap, border, label, divider), the "VIP lane" label in VIP checkout, VIP section labels, and a 1-2px line on a selected VIP row. Never on buttons and never as a fill behind text; red stays the action color. Passes AA on ink (8.3:1) and stage (7.8:1).
 
 Photography is treated as **grayscale with real grain** by default. The hero image (one per page) can be **red duotone**: shadows go to ember, highlights to primary.
 
@@ -285,6 +291,7 @@ Everything is square-edged (`rounded.none`). The only exception is seat cells (`
 - **ticket-summary:** a stage panel set entirely in mono, as if it were a printed ticket stub: line items, a 1px dashed divider, total in white `stat`.
 - **input:** ink fill, 1px `rule` border, mono text, uppercase Jura label above. Focus lifts the fill to stage and turns the border signal red.
 - **status-confirmed:** a small success-green label with a dot, used only on the confirmation screen and booking history.
+- **vip-label:** a brass `label` for VIP marks ("VIP LANE · 01 TICKETS", "VIP · FRONT PIT"), on ink or stage. The VIP pass uses the same brass for its strap, 1px border and divider.
 
 **Motion:** slow and stage-like. Light fades in (300–500ms, ease-out); hollow display words draw their stroke in once on first view (600ms); everything else is still. Respect `prefers-reduced-motion` by disabling the stroke draw and fades.
 
@@ -292,6 +299,7 @@ Everything is square-edged (`rounded.none`). The only exception is seat cells (`
 
 **Do**
 - Use red only for the one booking action, selected state, chips and the hero light.
+- Use brass only to mark VIP: the pass, VIP labels and thin VIP lines.
 - Make the biggest word on each screen hollow; let one smaller element be the bright solid.
 - Set every date, time, seat and price in DM Mono with tabular numbers.
 - Leave large areas of empty ink between sections; treat space as material.
@@ -300,7 +308,7 @@ Everything is square-edged (`rounded.none`). The only exception is seat cells (`
 **Don't**
 - Don't use rounded corners, drop shadows, gradients between hues or pure #000.
 - Don't use the base red (#E21638) for small text on dark; use signal.
-- Don't add a second accent color or color-coded categories; use labels.
+- Don't add accent colors beyond brass, don't use brass outside VIP or on buttons, and don't color-code categories; use labels.
 - Don't write paragraphs in display or label fonts, or set Big Shoulders below 2.5rem.
 - Don't let anything overlap except the planned hero title crossing.
 - Don't put two red buttons in the same viewport.
