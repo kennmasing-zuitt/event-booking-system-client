@@ -4,10 +4,10 @@ One file per user-facing feature: what it is, how a user reaches it, how to driv
 
 Routes are router paths. The built app is served under `/event-booking-system-client/`, so the address a user sees is that base plus the route.
 
-| Route              | Feature                   | Tickets             |
-| ------------------ | ------------------------- | ------------------- |
-| `/`                | [Home](home.md)           | Boilerplate, VUE-15 |
-| `/about`           | [About](about.md)         | Boilerplate, VUE-15 |
-| `/:pathMatch(.*)*` | [Not found](not-found.md) | Boilerplate, VUE-15 |
+| Route              | Feature                      | Tickets                     |
+| ------------------ | ---------------------------- | --------------------------- |
+| `/`                | [Home](home.md)              | Boilerplate, FE-026         |
+| `/example`         | [Example module](example.md) | FE-026                      |
+| `/:pathMatch(.*)*` | [Not found](not-found.md)    | Boilerplate, VUE-15, FE-026 |
 
 The header on every page: [App shell](app-shell.md).

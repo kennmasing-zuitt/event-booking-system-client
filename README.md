@@ -21,7 +21,8 @@ Web app for the Event Booking System: Vue 3, Vite, Bootstrap 5 and Pinia. Works 
 
 ```bash
 npm ci
-echo "VITE_API_URL=http://localhost:3000/api/v1" > .env.local
+echo "VITE_API_URL=http://localhost:3000/api/v1" > .env.local   # must end with /api/v1
+# or, without the server: echo "VITE_USE_MOCKS=true" >> .env.local
 npm run dev     # http://localhost:5173
 ```
 
@@ -35,6 +36,26 @@ npm run dev     # http://localhost:5173
 | `npm run build` / `npm run preview`     | Build to `dist/` and preview it                                       |
 | `npm run lint` / `npm run format:check` | ESLint and Prettier                                                   |
 | `npm run verify -- help`                | Drive the app like a user and save proof (see [AGENTS.md](AGENTS.md)) |
+
+## Modules
+
+Each feature lives in `src/mods/<module>/`. The example module shows the pattern:
+
+```text
+src/mods/example/
+├── example.api.js       # calls the API through the shared `api` from src/api.js
+├── example.routes.js    # this module's routes
+├── mocks/events.json    # mock data for GET /events
+└── pages/ExamplePage.vue  # loading, empty and error states, with Try again
+```
+
+To add a module:
+
+1. Copy `src/mods/example/` to `src/mods/<module>/` and rename the files (`<module>.api.js`, `<module>.routes.js`).
+2. Import `<module>.routes.js` in `src/router/index.js`, before the catch-all route.
+3. Use `api` from `src/api.js` only. Don't create another Axios instance.
+4. Mocks: put `mocks/<path>.json` in the module, where `<path>` is the API path with `/` replaced by `.` (`GET /events/pick` reads `mocks/events.pick.json`). Set `VITE_USE_MOCKS=true` in `.env.local` to use them.
+5. Add the page to the verify feature map (`.agents/skills/verify-ebs/features/`) and run `npm run verify -- map-check`.
 
 ## Contributing
 

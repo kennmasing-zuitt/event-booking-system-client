@@ -3,8 +3,9 @@
 // file says how to build, serve, move around and run whole journeys, and holds map-check.
 // Keep selectors here, not in the skill text.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
     VerifyError,
     freePort,
@@ -18,6 +19,80 @@ import {
 // vite.config.js builds for GitHub Pages, so the built app lives under this path.
 const BASE_PATH = "/event-booking-system-client/";
 const SKILL = join(".agents", "skills", "verify-ebs");
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+// The API the build talks to when mocks are off (README's local server address).
+const DEFAULT_API = "http://localhost:3000/api/v1";
+
+// How the running build was made (`up --mocks on|off --api <url>`), kept next to state.json.
+const buildFile = (root) => join(root, ".verify", "build.json");
+function readBuild(root) {
+    const file = buildFile(root);
+    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+}
+
+// A second DevTools connection that pauses the page's XHR/fetch calls whose URL has "events"
+// in it, so a flow can hold, empty or fail them. Works the same with mocks on (the mock file
+// is fetched over HTTP) and off. Interception stops when close() runs.
+async function intercept(state) {
+    const list = await (await fetch(`http://127.0.0.1:${state.chrome.port}/json/list`)).json();
+    const ws = new WebSocket(list.find((t) => t.type === "page").webSocketDebuggerUrl);
+    await new Promise((done, fail) => {
+        ws.onopen = done;
+        ws.onerror = () => fail(new VerifyError("Interception connection failed."));
+    });
+    let nextId = 0;
+    const send = (method, params = {}) => ws.send(JSON.stringify({ id: ++nextId, method, params }));
+    const net = { mode: "pass", held: [], seen: [] };
+    ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        if (msg.method !== "Fetch.requestPaused") return;
+        const { requestId, request } = msg.params;
+        net.seen.push({ mode: net.mode, url: request.url });
+        if (net.mode === "hold") net.held.push(requestId);
+        else if (net.mode === "empty")
+            send("Fetch.fulfillRequest", {
+                requestId,
+                responseCode: 200,
+                responseHeaders: [{ name: "Content-Type", value: "application/json" }],
+                body: Buffer.from("[]").toString("base64"),
+            });
+        else if (net.mode === "fail")
+            send("Fetch.fulfillRequest", {
+                requestId,
+                responseCode: 500,
+                responseHeaders: [{ name: "Content-Type", value: "application/json" }],
+                body: Buffer.from('{"message":"verify-ebs: simulated server error"}').toString(
+                    "base64",
+                ),
+            });
+        else send("Fetch.continueRequest", { requestId });
+    };
+    send("Fetch.enable", {
+        patterns: ["XHR", "Fetch"].map((resourceType) => ({
+            urlPattern: "*events*",
+            resourceType,
+        })),
+    });
+    await sleep(100);
+    net.release = () => {
+        for (const requestId of net.held.splice(0)) send("Fetch.continueRequest", { requestId });
+    };
+    net.close = () => {
+        net.release();
+        ws.close();
+    };
+    return net;
+}
+
+// The example page's state, read from what a user sees.
+const EXAMPLE_STATE = `(() => {
+    const main = document.querySelector("main");
+    if (main.querySelector("[aria-busy=true]")) return "loading";
+    if (main.querySelector("[role=alert]")) return "error";
+    if (main.querySelector(".example-list")) return "ready";
+    if (main.querySelector("[role=status]")) return "empty";
+    return "none";
+})()`;
 
 // The app's router, reached through the mounted Vue app.
 const APP = `document.querySelector("#app").__vue_app__`;
@@ -88,6 +163,103 @@ async function useNav(page, text) {
 }
 
 const flows = {
+    example: {
+        about: "Example page: loading, empty, error, Try again. Mocks on: requests held/emptied/failed on purpose. Mocks off: the real error against the missing API.",
+        async run(page, shot, { base, state, build }) {
+            const net = await intercept(state);
+            const steps = [];
+            const look = async () => ({
+                state: await page.run(EXAMPLE_STATE),
+                text: await page.run(`document.querySelector("main").innerText.trim()`),
+            });
+            // Push the route without settle(): the loading state must stay on screen.
+            const visit = async () => {
+                await page.run(`${ROUTER}.push("/").then(() => true)`);
+                await page.run(`${ROUTER}.push("/example").then(() => true)`);
+            };
+            // Waits until the events request is really paused, not just the mock delay.
+            const held = async () => {
+                for (let i = 0; i < 100 && !net.held.length; i++) await sleep(100);
+                if (!net.held.length)
+                    throw new VerifyError("The events request never reached the network.");
+            };
+            const until = (want, label) =>
+                page.until(`${EXAMPLE_STATE} === ${JSON.stringify(want)}`, label, 15000);
+            const step = async (name, want, file) => {
+                const seen = await look();
+                steps.push({
+                    step: name,
+                    expect: want,
+                    ...seen,
+                    ok: seen.state === want,
+                    files: await shot(file, { wait: want !== "loading" }),
+                });
+            };
+            try {
+                await open(page, base, "/");
+                if (build.mocks) {
+                    net.mode = "hold";
+                    await visit();
+                    await held();
+                    await until("loading", "the loading state");
+                    await step("loading (request held)", "loading", "example-1-loading");
+                    net.mode = "pass";
+                    net.release();
+                    await until("ready", "the mock events");
+                    await step("data from the mock file", "ready", "example-2-ready");
+
+                    net.mode = "empty";
+                    await visit();
+                    await until("empty", "the empty state");
+                    await step("empty (server sends [])", "empty", "example-3-empty");
+
+                    net.mode = "fail";
+                    await visit();
+                    await until("error", "the error state");
+                    await step("error (server sends 500)", "error", "example-4-error");
+
+                    net.mode = "hold";
+                    await click(
+                        page,
+                        byText("button", "Try again", "document.querySelector('main')"),
+                        "Try again",
+                    );
+                    await held();
+                    await until("loading", "loading after Try again");
+                    await step("Try again shows loading", "loading", "example-5-retry-loading");
+                    net.mode = "pass";
+                    net.release();
+                    await until("ready", "the events after Try again");
+                    await step("Try again loads the events", "ready", "example-6-retry-ready");
+                } else {
+                    await visit();
+                    await until("error", "the error state");
+                    await step("error (no API at the build's URL)", "error", "example-1-error");
+                    const before = net.seen.length;
+                    await click(
+                        page,
+                        byText("button", "Try again", "document.querySelector('main')"),
+                        "Try again",
+                    );
+                    for (let i = 0; i < 100 && net.seen.length === before; i++) await sleep(100);
+                    await until("error", "the error state after Try again");
+                    await step(
+                        "Try again asks again, still no API",
+                        "error",
+                        "example-2-retry-error",
+                    );
+                }
+            } finally {
+                net.close();
+            }
+            return {
+                ok: steps.every((s) => s.ok),
+                build,
+                requests: net.seen,
+                steps,
+            };
+        },
+    },
     tour: {
         about: "Opens every route in TOUR as a fresh page load and checks where it lands.",
         async run(page, shot, { base }) {
@@ -107,39 +279,33 @@ const flows = {
         },
     },
     nav: {
-        about: "Header links (phone menu below 768 px), brand link back home, Not found's Back to home.",
+        about: "Header Home link (phone menu below 768 px), brand link, the old /about address, Back to home.",
         async run(page, shot, { base }) {
             const steps = [];
             const step = async (name, at, ok, file, extra = {}) =>
                 steps.push({ step: name, ...at, ok, ...extra, files: await shot(file) });
 
-            let at = await open(page, base, "/");
-            await step("start on Home", at, at.path === "/", "nav-1-home");
-
-            await useNav(page, "About");
-            at = await where(page);
-            const closed = !(await page.run(menuOpen));
-            await step("About link", at, at.path === "/about" && closed, "nav-2-about", {
-                menuClosed: closed,
-            });
+            let at = await open(page, base, "/example");
+            const links = await page.run(
+                `[...document.querySelectorAll("nav .navbar-nav a")].map((a) => a.textContent.trim())`,
+            );
+            await step("start on Example", at, at.path === "/example", "nav-1-example", { links });
 
             await useNav(page, "Home");
             at = await where(page);
-            await step(
-                "Home link",
-                at,
-                at.path === "/" && !(await page.run(menuOpen)),
-                "nav-3-home",
-            );
+            const closed = !(await page.run(menuOpen));
+            await step("Home link", at, at.path === "/" && closed, "nav-2-home", {
+                menuClosed: closed,
+            });
 
-            await go(page, "/about");
+            await go(page, "/example");
             await click(page, `document.querySelector(".navbar-brand")`, "the brand link");
             await settle(page);
             at = await where(page);
-            await step("brand link", at, at.path === "/", "nav-4-brand");
+            await step("brand link", at, at.path === "/", "nav-3-brand");
 
-            at = await open(page, base, "/this-page-does-not-exist");
-            await step("unknown address", at, at.h1 === "404", "nav-5-not-found");
+            at = await open(page, base, "/about");
+            await step("old /about address", at, at.h1 === "404", "nav-4-about-not-found");
             await click(
                 page,
                 byText("a", "Back to home", "document.querySelector('main')"),
@@ -147,7 +313,7 @@ const flows = {
             );
             await settle(page);
             at = await where(page);
-            await step("Back to home", at, at.path === "/", "nav-6-back-home");
+            await step("Back to home", at, at.path === "/", "nav-5-back-home");
 
             return { ok: steps.every((s) => s.ok), steps };
         },
@@ -158,7 +324,8 @@ const flows = {
 // map-check. `h1` is the heading the page must show.
 export const TOUR = [
     { path: "/", h1: "Home" },
-    { path: "/about", h1: "About" },
+    { path: "/example", h1: "Events" },
+    { path: "/about", h1: "404", note: "About was removed in FE-026: Not found" },
     { path: "/this-page-does-not-exist", h1: "404", note: "catch-all: Not found page" },
 ];
 
@@ -271,11 +438,21 @@ export default {
     // Builds (unless --no-build) and serves dist/ with vite preview on a free port.
     async startApp(instance, args) {
         const revision = sourceRevision(instance.root);
+        const mocks = String(args.mocks ?? "on");
+        if (!["on", "off"].includes(mocks))
+            throw new VerifyError(`Bad --mocks "${mocks}".`, "Use --mocks on or --mocks off.");
+        const build = { mocks: mocks === "on", api: String(args.api ?? DEFAULT_API) };
         if (!args["no-build"]) {
             try {
                 execFileSync(join("node_modules", ".bin", "vite"), ["build"], {
                     cwd: instance.root,
                     stdio: "pipe",
+                    // Process env beats .env.local, so the flags decide.
+                    env: {
+                        ...process.env,
+                        VITE_USE_MOCKS: String(build.mocks),
+                        VITE_API_URL: build.api,
+                    },
                 });
             } catch (err) {
                 throw new VerifyError(
@@ -298,6 +475,10 @@ export default {
         ]);
         const base = `http://127.0.0.1:${port}${BASE_PATH}`;
         await waitForHttp(base, "vite preview");
+        writeFileSync(
+            buildFile(instance.root),
+            JSON.stringify(args["no-build"] ? { ...build, note: "not rebuilt" } : build) + "\n",
+        );
         return {
             ...proc,
             base,
@@ -306,6 +487,7 @@ export default {
     },
 
     async doctor(page) {
+        const build = readBuild(ROOT);
         const mounted = await page.run(`Boolean(document.querySelector("#app")?.__vue_app__)`);
         const checks = [{ check: "Vue app mounted", ok: mounted }];
         if (mounted) {
@@ -315,10 +497,18 @@ export default {
                 detail: await page.run(`${ROUTER}.currentRoute.value.fullPath`),
             });
         }
+        checks.push({
+            check: "build mode",
+            ok: Boolean(build),
+            detail: build
+                ? `mocks ${build.mocks ? "on (src/mods/*/mocks/)" : "off"}, API ${build.api}${build.note ? ` (${build.note})` : ""}`
+                : "unknown: run `down` then `up`",
+        });
         return { checks };
     },
 
     help: [
+        "up options: --mocks on|off (default on: VITE_USE_MOCKS) --api <url> (default http://localhost:3000/api/v1: VITE_API_URL)",
         "flow <name> [--width 390,1440]     run a whole journey once per width, a screenshot per step; `flow --list` names them",
         "map-check                          the feature map and flow tour cover every router path (no browser needed)",
     ],
@@ -347,7 +537,12 @@ export default {
                         const file = join(root, state.evidence, `${name}-${width}.png`);
                         return (await page.screenshot(file)).map(rel);
                     };
-                    const result = await flow.run(page, shot, { base: state.base, width });
+                    const result = await flow.run(page, shot, {
+                        base: state.base,
+                        width,
+                        state,
+                        build: readBuild(root),
+                    });
                     runs.push({ width, ...result });
                 }
                 return {
