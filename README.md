@@ -29,11 +29,12 @@ npm run dev     # http://localhost:5173
 
 ## Scripts
 
-| Command                                 | What it does                    |
-| --------------------------------------- | ------------------------------- |
-| `npm run dev`                           | Start the dev server            |
-| `npm run build` / `npm run preview`     | Build to `dist/` and preview it |
-| `npm run lint` / `npm run format:check` | ESLint and Prettier             |
+| Command                                 | What it does                                                          |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| `npm run dev`                           | Start the dev server                                                  |
+| `npm run build` / `npm run preview`     | Build to `dist/` and preview it                                       |
+| `npm run lint` / `npm run format:check` | ESLint and Prettier                                                   |
+| `npm run verify -- help`                | Drive the app like a user and save proof (see [AGENTS.md](AGENTS.md)) |
 
 ## Contributing
 
