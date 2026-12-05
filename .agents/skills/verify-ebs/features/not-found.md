@@ -1,6 +1,6 @@
 # Not found
 
-Tickets: Boilerplate, VUE-15 (theme).
+Tickets: Boilerplate, VUE-15 (theme), FE-026 (the old `/about` address lands here).
 
 Routes: `/:pathMatch(.*)*`
 
@@ -10,19 +10,19 @@ Routes: `/:pathMatch(.*)*`
 
 ## How to get to it (user POV)
 
-- Open any address the app doesn't know, e.g. `/this-page-does-not-exist`.
+- Open any address the app doesn't know, e.g. `/this-page-does-not-exist`, or the removed `/about`.
 
 ## Driving it with verify-ebs
 
 ```bash
-npm run verify -- go /this-page-does-not-exist
-npm run verify -- flow tour --width 390,1440   # the last stop is an unknown address
-npm run verify -- flow nav                     # clicks Back to home
+npm run verify -- go /about
+npm run verify -- flow tour --width 390,1440   # /about and an unknown address both show 404
+npm run verify -- flow nav                     # opens /about, clicks Back to home
 ```
 
 ## What proves it works
 
-- An unknown address shows h1 "404" and keeps the address (no redirect).
+- `/about` and `/this-page-does-not-exist` show h1 "404" and keep the address (no redirect).
 - "Back to home" lands on `/`.
 
 ## Gotchas

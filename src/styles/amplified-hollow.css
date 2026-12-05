@@ -154,12 +154,6 @@ body::after {
     letter-spacing: 0.02em;
 }
 
-.ah-brand-tagline {
-    font: 500 0.5625rem/1.2 var(--ah-font-label);
-    letter-spacing: 0.6em;
-    color: var(--ah-ash);
-}
-
 .ah-nav .navbar-nav {
     gap: 40px;
 }
