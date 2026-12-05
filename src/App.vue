@@ -18,7 +18,6 @@
     <nav class="navbar navbar-expand-md ah-nav" aria-label="Main">
         <RouterLink class="navbar-brand ah-brand" to="/">
             <span class="ah-brand-name">Hollow Hall</span>
-            <span class="ah-brand-tagline">Live · Events · Tickets</span>
         </RouterLink>
         <button
             ref="toggler"
@@ -35,7 +34,6 @@
         <div id="main-nav" ref="menu" class="collapse navbar-collapse justify-content-end">
             <div class="navbar-nav">
                 <RouterLink class="nav-link" to="/">Home</RouterLink>
-                <RouterLink class="nav-link" to="/about">About</RouterLink>
             </div>
         </div>
     </nav>

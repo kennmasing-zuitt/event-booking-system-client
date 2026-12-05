@@ -1,31 +1,31 @@
 # App shell
 
-Tickets: Boilerplate, VUE-15 (Amplified Hollow theme). The full app shell comes with FE-001.
+Tickets: Boilerplate, VUE-15 (Amplified Hollow theme), FE-026 (tagline and About link removed). The full app shell comes with FE-001.
 
 Routes: none of its own. It wraps every page.
 
 ## Sub-features
 
-- Header: brand "Hollow Hall" with the tagline "Live · Events · Tickets", nav links Home and About.
-- Below 768 px the nav links hide behind a menu button; the menu closes after a route change.
+- Header: brand "Hollow Hall" (no tagline) and one nav link, Home.
+- Below 768 px the nav link hides behind a menu button; the menu closes after a route change.
 - `<main class="page">` holds the routed page.
 
 ## How to get to it (user POV)
 
 - Every page shows the header.
-- On a phone, tap the menu button to see the links.
+- On a phone, tap the menu button to see the link.
 
 ## Driving it with verify-ebs
 
 ```bash
-npm run verify -- flow nav --width 390,1440   # header links, phone menu, brand link
+npm run verify -- flow nav --width 390,1440   # Home link through the phone menu, brand link
 npm run verify -- text nav
 ```
 
 ## What proves it works
 
-- `text nav` reads `HOLLOW HALL / LIVE · EVENTS · TICKETS / HOME / ABOUT` (uppercased by CSS).
-- `flow nav` at 390: the About link opens `/about` and `menuClosed` is `true`; the brand link goes back to `/`.
+- `text nav` reads `HOLLOW HALL / HOME` (uppercased by CSS): no tagline, no About.
+- `flow nav` at 390: the Home link opens `/` and `menuClosed` is `true`; the brand link goes back to `/`; the step "start on Example" lists `links: ["Home"]`.
 
 ## Gotchas
 

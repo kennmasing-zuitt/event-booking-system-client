@@ -14,9 +14,10 @@ Read [`features/README.md`](features/README.md) first: it maps every route to it
 ```bash
 npm ci                                      # once per checkout
 npm run verify -- up --label FE-026         # build + serve + Chrome; a few seconds
+npm run verify -- up --mocks off --api http://localhost:3000/api/v1   # build against a real API
 ```
 
-Ready means `up` printed `"ok": true` with a `base` URL. `--no-build` reuses `dist/` (doctor then flags it). Chrome comes from `CHROME_BIN` or `~/.cache/ms-playwright`; no npm package is needed.
+Ready means `up` printed `"ok": true` with a `base` URL. `--mocks on|off` (default on) and `--api <url>` (default `http://localhost:3000/api/v1`) set `VITE_USE_MOCKS` and `VITE_API_URL` for the build; `doctor` shows which. `--no-build` reuses `dist/` (doctor then flags it). Chrome comes from `CHROME_BIN` or `~/.cache/ms-playwright`; no npm package is needed.
 
 ## Doctor
 
@@ -26,7 +27,7 @@ Run it first whenever anything looks off:
 npm run verify -- doctor
 ```
 
-It checks: both processes alive, the app and Chrome answer, the build matches the current files (any edit after `up` makes it fail with "run `down` then `up`"), the Vue app mounted, and the current page.
+It checks: both processes alive, the app and Chrome answer, the build matches the current files (any edit after `up` makes it fail with "run `down` then `up`"), the Vue app mounted, the current page, and the build mode (mocks on or off, API URL).
 
 ## Drive
 
@@ -35,9 +36,10 @@ npm run verify -- go /about                     # router path, without the base;
 npm run verify -- shot / --width 390,1440 --full
 npm run verify -- text main                     # what a user reads
 npm run verify -- eval 'document.title'
-npm run verify -- flow --list                   # tour, nav
+npm run verify -- flow --list                   # example, tour, nav
 npm run verify -- flow tour --width 390,1440    # every route as a fresh page load
-npm run verify -- flow nav --width 390,1440     # header links, phone menu, Back to home
+npm run verify -- flow nav --width 390,1440     # header link, phone menu, /about is 404, Back to home
+npm run verify -- flow example --width 390,1440 # loading, empty, error, Try again (see features/example.md)
 npm run verify -- map-check                     # feature map + tour cover every route (no browser)
 ```
 
